@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="723" height="1444" viewBox="0 0 723 1444" role="img" aria-labelledby="title description">
+  <title id="title">Token budgets for continuous batching · Architecture and data flow</title>
+  <desc id="description">waiting queue → claim blocks (leftover budget admits (respect max_num_seqs + KV)). fix token budget max_num_batched_tokens → hand budget to RUNNING requests decode tokens first. hand budget to RUNNING requests decode tokens first → remainder to prefills chunk any prompt that does not fit. remainder to prefills chunk any prompt that does not fit → KV blocks available at scheduling time?. KV blocks available at scheduling time? → claim blocks (yes). KV blocks available at scheduling time? → preempt newest running request free blocks, reset computed tokens (no). claim blocks → forward pass one flat token stream. forward pass one flat token stream → caught-up requests emit 1 token finish at stop condition. preempt newest running request free blocks, reset computed tokens → waiting queue (front of queue (recompute mode)). caught-up requests emit 1 token finish at stop condition → fix token budget max_num_batched_tokens.</desc>
+  <style>
+    svg{--bg:#f8fafc;--outline:#c8d7e6;--surface:#fff;--ink:#102947;--soft:#38516c;--border:#a4b9cf;--inverted:#fff;--slate:#526e8a;--cluster:#eef3f9;--tile:#fff}
+    .blue{color:#255cbd}.green{color:#007569}.violet{color:#6747b3}.amber{color:#aa4d11}.red{color:#af3947}.ink{color:var(--ink)}.gray{color:var(--slate)}
+    .page{fill:var(--bg);stroke:var(--outline);stroke-width:1.8}.panel{fill:var(--cluster);stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+    .node{fill:var(--surface);stroke:currentColor;stroke-opacity:.62;stroke-width:1.8}
+    text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;text-anchor:middle;font-size:18px;font-weight:600;fill:var(--ink)}
+    .sub{font-size:17px;font-weight:400;fill:var(--soft)}.head{font-size:17px;fill:var(--soft)}.badge{font-size:16px;fill:currentColor}
+    .edge,.glyph{stroke:currentColor;stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .dash{stroke-dasharray:7 6}.edge-bg{stroke:var(--bg);stroke-width:6;fill:none}.arrow{fill:currentColor;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+    .well{fill:currentColor;fill-opacity:.10}.pill{fill:var(--tile);stroke:currentColor;stroke-opacity:.36;stroke-width:1.2}
+    .ink .node{fill:var(--ink);stroke:var(--ink)}.ink text{fill:var(--inverted)}.ink use{color:var(--inverted)}.ink .well{fill:var(--inverted);fill-opacity:.15}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0e1928;--outline:#344862;--surface:#1a2b41;--ink:#e2efff;--soft:#c4d4e9;--border:#526b88;--inverted:#10213a;--slate:#a3bad2;--cluster:#132235;--tile:#14243a}
+      .blue{color:#94baff}.green{color:#64dfc6}.violet{color:#c4adff}.amber{color:#ffbc7f}.red{color:#ff9eac}
+    }
+  </style>
+  <defs>
+    <g id="i-check" class="glyph"><circle cx="24" cy="24" r="20"/><path d="m14 24 7 7 14-15"/></g>
+    <g id="i-chip" class="glyph"><rect x="9" y="9" width="30" height="30" rx="5"/><path d="M17 17h14v14H17ZM17 3v6m14-6v6m-14 30v6m14-6v6M3 17h6m-6 14h6m30-14h6m-6 14h6"/></g>
+    <g id="i-clock" class="glyph"><circle cx="24" cy="24" r="20"/><path d="M24 11v14l9 6"/></g>
+    <g id="i-grid" class="glyph"><rect x="5" y="5" width="38" height="38" rx="5"/><path d="M5 17h38M5 30h38M18 5v38m13-38v38"/></g>
+    <g id="i-scale" class="glyph"><path d="M24 5v36m-10 1h20M6 12h36M10 12 2 29q8 10 16 0Zm28 0-8 17q8 10 16 0ZM2 29h16m12 0h16"/></g>
+    <g id="i-send" class="glyph"><path d="M3 20 44 5 30 44l-9-16ZM21 28 44 5M21 28l-4 12 9-5"/></g>
+    <g id="i-split" class="glyph"><path d="M5 24h9q9 0 11-8t11-7h7l-6-6m6 6-6 6M14 24q9 0 11 8t11 7h7l-6-6m6 6-6 6"/></g>
+    <g id="i-wave" class="glyph"><path d="M4 21v6m7-15v24m7-32v40m7-28v16m7-23v30m7-23v16m6-11v6" stroke-width="4"/></g>
+  </defs>
+  <rect x="1" y="1" width="721" height="1442" rx="22" class="page"/>
+  <g transform="translate(26 26)">
+    <rect class="panel" x="8" y="221" width="454" height="1163" rx="17"/>
+    <g class="gray"><path d="M332.36,68.49 C324.64,74.9 317.86,82.36 313,91 282.15,145.89 290.55,220.87 301,268.87" class="edge-bg"/><path d="M332.36,68.49 C324.64,74.9 317.86,82.36 313,91 282.15,145.89 290.55,220.87 301,268.87" class="edge"/><polygon class="arrow" points="304.47,267.87 303.3,278.72 297.45,269.51"/></g>
+    <g class="gray"><path d="M183.66,743.26 C184.65,753.38 185.75,764.62 186.84,775.73" class="edge-bg"/><path d="M183.66,743.26 C184.65,753.38 185.75,764.62 186.84,775.73" class="edge"/><polygon class="arrow" points="190.4,775.12 187.82,785.72 183.23,775.83"/></g>
+    <g class="gray"><path d="M197.74,889.25 C198.75,899.69 199.84,910.86 200.9,921.74" class="edge-bg"/><path d="M197.74,889.25 C198.75,899.69 199.84,910.86 200.9,921.74" class="edge"/><polygon class="arrow" points="204.48,921.28 201.88,931.88 197.3,921.98"/></g>
+    <g class="gray"><path d="M240.26,1035.46 C247.99,1046.84 256.21,1058.96 263.94,1070.32" class="edge-bg"/><path d="M240.26,1035.46 C247.99,1046.84 256.21,1058.96 263.94,1070.32" class="edge"/><polygon class="arrow" points="266.74,1068.04 269.55,1078.58 260.78,1072.09"/></g>
+    <g class="green"><path d="M339.41,1081.6 C362.34,1057.16 386,1023.08 386,986.5 386,435 386,435 386,435 386,408.23 372.16,382.45 356.62,361.93" class="edge-bg"/><path d="M339.41,1081.6 C362.34,1057.16 386,1023.08 386,986.5 386,435 386,435 386,435 386,408.23 372.16,382.45 356.62,361.93" class="edge"/><polygon class="arrow" points="354.02,364.45 350.36,354.16 359.63,359.92"/></g>
+    <g class="red"><path d="M297,1158.07 C297,1178.21 297,1203.86 297,1227.91" class="edge-bg"/><path d="M297,1158.07 C297,1178.21 297,1203.86 297,1227.91" class="edge"/><polygon class="arrow" points="300.61,1227.59 297,1237.89 293.4,1227.59"/></g>
+    <g class="gray"><path d="M282.77,351.21 C272.15,362.5 260.07,375.36 248.61,387.55" class="edge-bg"/><path d="M282.77,351.21 C272.15,362.5 260.07,375.36 248.61,387.55" class="edge"/><polygon class="arrow" points="251.56,389.68 241.87,394.71 246.3,384.74"/></g>
+    <g class="gray"><path d="M202.31,474.26 C201.85,484.38 201.35,495.62 200.84,506.73" class="edge-bg"/><path d="M202.31,474.26 C201.85,484.38 201.35,495.62 200.84,506.73" class="edge"/><polygon class="arrow" points="204.46,506.58 200.39,516.71 197.26,506.25"/></g>
+    <g class="gray"><path d="M418.78,1241.65 C460.09,1212.09 496,1171.79 496,1121 496,316 496,316 496,316 496,215.68 525.93,179.12 478,91 475.64,86.66 472.78,82.55 469.58,78.68" class="edge-bg"/><path d="M418.78,1241.65 C460.09,1212.09 496,1171.79 496,1121 496,316 496,316 496,316 496,215.68 525.93,179.12 478,91 475.64,86.66 472.78,82.55 469.58,78.68" class="edge"/><polygon class="arrow" points="467.01,81.2 462.51,71.25 472.23,76.22"/></g>
+    <g class="gray"><path d="M191.35,620.46 C189.92,631 188.4,642.17 186.96,652.8" class="edge-bg"/><path d="M191.35,620.46 C189.92,631 188.4,642.17 186.96,652.8" class="edge"/><polygon class="arrow" points="190.54,653.22 185.58,662.94 183.39,652.25"/></g>
+    <rect fill="var(--cluster)" x="141.5" y="225" width="187" height="34" rx="8"/><text x="235" y="247.6" class="head">one scheduler step</text>
+    <g class="violet"><rect class="node" x="305" y="0" width="200" height="68" rx="14"/><circle class="well" cx="336" cy="34" r="20"/><use xlink:href="#i-clock" transform="translate(322.8,20.8) scale(.55)"/><text x="426" y="40" class="main">waiting queue</text></g>
+    <g class="green"><rect class="node" x="222.5" y="283" width="183" height="68" rx="14"/><circle class="well" cx="253.5" cy="317" r="20"/><use xlink:href="#i-grid" transform="translate(240.3,303.8) scale(.55)"/><text x="335" y="323" class="main">claim blocks</text></g>
+    <g class="green"><rect class="node" x="27.5" y="667" width="305" height="76" rx="14"/><circle class="well" cx="58.5" cy="705" r="20"/><use xlink:href="#i-scale" transform="translate(45.3,691.8) scale(.55)"/><text x="201" y="699.5" class="main">fix token budget</text><text x="201" y="722.5" class="sub">max_num_batched_tokens</text></g>
+    <g class="green"><rect class="node" x="40.5" y="790" width="305" height="99" rx="14"/><circle class="well" cx="71.5" cy="839.5" r="20"/><use xlink:href="#i-scale" transform="translate(58.3,826.3) scale(.55)"/><text x="214" y="822.5" class="main">hand budget to RUNNING</text><text x="214" y="845.5" class="main">requests</text><text x="214" y="868.5" class="sub">decode tokens first</text></g>
+    <g class="violet"><rect class="node" x="69" y="936" width="276" height="99" rx="14"/><circle class="well" cx="100" cy="985.5" r="20"/><use xlink:href="#i-chip" transform="translate(86.8,972.3) scale(.55)"/><text x="228" y="968.5" class="main">remainder to prefills</text><text x="228" y="991.5" class="sub">chunk any prompt that</text><text x="228" y="1014.5" class="sub">does not fit</text></g>
+    <g class="amber"><rect class="node" x="174.5" y="1082" width="245" height="76" rx="14"/><circle class="well" cx="205.5" cy="1120" r="20"/><use xlink:href="#i-split" transform="translate(192.3,1106.8) scale(.55)"/><text x="318" y="1114.5" class="main">KV blocks available</text><text x="318" y="1137.5" class="sub">at scheduling time?</text></g>
+    <g class="blue"><rect class="node" x="152" y="1242" width="290" height="122" rx="14"/><circle class="well" cx="183" cy="1303" r="20"/><use xlink:href="#i-send" transform="translate(169.8,1289.8) scale(.55)"/><text x="318" y="1274.5" class="main">preempt newest running</text><text x="318" y="1297.5" class="main">request</text><text x="318" y="1320.5" class="sub">free blocks, reset</text><text x="318" y="1343.5" class="sub">computed tokens</text></g>
+    <g class="green"><rect class="node" x="73" y="398" width="262" height="76" rx="14"/><circle class="well" cx="104" cy="436" r="20"/><use xlink:href="#i-wave" transform="translate(90.8,422.8) scale(.55)"/><text x="225" y="430.5" class="main">forward pass</text><text x="225" y="453.5" class="sub">one flat token stream</text></g>
+    <g class="green"><rect class="node" x="47" y="521" width="302" height="99" rx="14"/><circle class="well" cx="78" cy="570.5" r="20"/><use xlink:href="#i-check" transform="translate(64.8,557.3) scale(.55)"/><text x="219" y="553.5" class="main">caught-up requests emit 1</text><text x="219" y="576.5" class="main">token</text><text x="219" y="599.5" class="sub">finish at stop condition</text></g>
+    <g class="gray"><rect class="pill" x="317" y="95" width="155" height="114" rx="10"/><text x="394.5" y="115.6" class="badge">leftover budget</text><text x="394.5" y="136.6" class="badge">admits</text><text x="394.5" y="157.6" class="badge">(respect</text><text x="394.5" y="178.6" class="badge">max_num_seqs +</text><text x="394.5" y="199.6" class="badge">KV)</text></g>
+    <g class="green"><rect class="pill" x="390" y="690" width="48" height="30" rx="10"/><text x="414" y="710.6" class="badge">yes</text></g>
+    <g class="red"><rect class="pill" x="301" y="1185" width="43" height="30" rx="10"/><text x="322.5" y="1205.6" class="badge">no</text></g>
+    <g class="gray"><rect class="pill" x="500" y="679.5" width="167" height="51" rx="10"/><text x="583.5" y="700.1" class="badge">front of queue</text><text x="583.5" y="721.1" class="badge">(recompute mode)</text></g>
+  </g>
+</svg>
