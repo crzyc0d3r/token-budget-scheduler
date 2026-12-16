@@ -1,4 +1,4 @@
-# token-budget-scheduler
+# Token budgets for continuous batching
 
 A discrete-time, CPU-only simulator of **iteration-level (continuous) batching**
 in LLM serving engines, focused on the scheduler step. The design is modeled
@@ -48,8 +48,8 @@ The simulator models the four decisions the scheduler makes every step:
 
 After the pass, every request that has caught up with its target emits one
 token; a request finishes when it reaches its (scheduler-invisible) stop point.
-Step duration follows a simple cost model:
-`step_time = fixed_overhead + per_token_cost * tokens_in_step`.
+Each step takes $`t=t_0+cn`$, where $`t_0`$ is the fixed overhead, $`c`$ is the
+cost per token and $`n`$ is the number of tokens scheduled in the step.
 
 ### Why p99 (plus the preemption counter) is the first thing to check
 
@@ -79,29 +79,15 @@ is numerically identical to computing each request separately.
 
 | File | Responsibility |
 | --- | --- |
-| `scheduler.py` | Core simulation: `Request` lifecycle, `KVBlockManager` (block pool, claim-at-scheduling-time, free on finish/preempt), `Scheduler.step()` (budget → decode-first handout → chunked prefill → KV claim → recompute preemption → admission → cost model → token emission), metrics, and the `StaticBatcher` baseline |
-| `selective_batching.py` | Numpy proof that one flat mixed prefill+decode token stream equals per-request computation (per-token ops once; attention split per request) |
-| `workload.py` | Synthetic traffic: Poisson arrivals, lognormal prompt lengths with a ~4k slice, high-variance output lengths, optional long-prompt bursts |
-| `main.py` | The three experiments: token-budget sweep, preemption study with mitigations, static-vs-continuous comparison |
-| `requirements.txt` | numpy (the only dependency) |
+| [`scheduler.py`](scheduler.py) | Core simulation: `Request` lifecycle, `KVBlockManager` (block pool, claim-at-scheduling-time, free on finish/preempt), `Scheduler.step()` (budget → decode-first handout → chunked prefill → KV claim → recompute preemption → admission → cost model → token emission), metrics, and the `StaticBatcher` baseline |
+| [`selective_batching.py`](selective_batching.py) | Numpy proof that one flat mixed prefill+decode token stream equals per-request computation (per-token ops once; attention split per request) |
+| [`workload.py`](workload.py) | Synthetic traffic: Poisson arrivals, lognormal prompt lengths with a ~4k slice, high-variance output lengths, optional long-prompt bursts |
+| [`main.py`](main.py) | The three experiments: token-budget sweep, preemption study with mitigations, static-vs-continuous comparison |
+| [`requirements.txt`](requirements.txt) | numpy (the only dependency) |
 
 ## The scheduling step
 
-```mermaid
-flowchart TD
-    W["waiting queue"] -->|"leftover budget admits<br/>(respect max_num_seqs + KV)"| C
-    subgraph STEP["one scheduler step"]
-        B["fix token budget<br/>max_num_batched_tokens"] --> D["hand budget to RUNNING requests<br/>decode tokens first"]
-        D --> P["remainder to prefills<br/>chunk any prompt that does not fit"]
-        P --> K{"KV blocks available<br/>at scheduling time?"}
-        K -- yes --> C["claim blocks"]
-        K -- no --> PR["preempt newest running request<br/>free blocks, reset computed tokens"]
-        C --> F["forward pass<br/>one flat token stream"]
-        F --> E["caught-up requests emit 1 token<br/>finish at stop condition"]
-    end
-    PR -->|"front of queue<br/>(recompute mode)"| W
-    E --> B
-```
+![Token budgets for continuous batching · Architecture and data flow](docs/architecture.svg)
 
 ## Running it
 
